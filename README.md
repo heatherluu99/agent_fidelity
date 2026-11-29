@@ -14,54 +14,9 @@ tests/
 
 ## How It Works
 
-Each turn of the agent's closed loop is recorded into a `Trace`, scored against the physical constraints as soon as the turn closes, and the updated Beta posterior decides the risk level and feeds the dashboard.
+Every turn, the agent acts, the physical world answers, and the result is checked against the rules. Trust goes up after a clean turn and down after a broken rule; the current trust sets the risk level and feeds the dashboard.
 
-```mermaid
-flowchart TD
-    subgraph LOOP["1 · Agent turn (trace.py)"]
-        IN["AgentInput<br/>prompt / sensor snapshot"] --> TH["Thought<br/>chain-of-thought steps"]
-        TH --> TC["ToolCall<br/>arguments + expected outcome"]
-        TC --> PW(["Physical world<br/>plant / sensor / simulator"])
-        PW --> FB["PhysicalFeedback<br/>observed values"]
-    end
-
-    FB --> END["Turn closes<br/>trace.end_turn() notifies listeners"]
-    END --> EVAL
-
-    subgraph SCORER["2 · Bayesian scoring (scorer.py)"]
-        EVAL["Evaluate every constraint (constraints.py)<br/>Range · Rate · Consistency · Predicate"] --> ANY{"Any constraint<br/>applies to this turn?"}
-        ANY -- no --> KEEP["Posterior unchanged<br/>(turn is not evidence)"]
-        ANY -- yes --> DISC["Discount evidence toward prior<br/>α ← α₀ + γ(α − α₀), same for β"]
-        DISC --> VIO{"Any violation?"}
-        VIO -- no --> UPA["α += 1"]
-        UPA --> POST["Posterior Beta(α, β)<br/>trust = mean · equal-tailed credible interval"]
-        VIO -- yes --> UPB["β += Σ weight × (1 + min(deviation, cap))"]
-        UPB --> POST
-        KEEP --> POST
-        POST --> RISK{"Violation<br/>this turn?"}
-        RISK -- yes --> TT{"trust below<br/>threshold?"}
-        TT -- yes --> CRIT["CRITICAL"]
-        TT -- no --> HIGH["HIGH"]
-        RISK -- no --> CL{"CI lower bound<br/>below threshold?"}
-        CL -- yes --> ELEV["ELEVATED"]
-        CL -- no --> NOM["NOMINAL"]
-    end
-
-    subgraph OUT["3 · Outputs"]
-        ALERT["Alert<br/>scorer.alerts · logging warning · on_alert callback"]
-        HIST["Assessment appended to scorer.history"]
-        DASH["Streamlit dashboard (dashboard.py)<br/>trust decay curve · alert log · trace viewer"]
-    end
-
-    CRIT --> ALERT
-    HIGH --> ALERT
-    ALERT --> HIST
-    ELEV --> HIST
-    NOM --> HIST
-    HIST --> DASH
-    DASH --> NEXT(["Next turn"])
-    NEXT -.-> IN
-```
+![How Agent_Fidelity works](assets/how-it-works.svg)
 
 ## Installation & Running
 

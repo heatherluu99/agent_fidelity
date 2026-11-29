@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="225" viewBox="0 0 1200 225" font-family="Helvetica, Arial, sans-serif" fill="#000">
+  <title>How Agent_Fidelity works</title>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="225" fill="#fff"/>
+
+  <!-- module names above each box -->
+  <g font-size="12" text-anchor="middle">
+    <text x="100" y="30">trace.py</text>
+    <text x="300" y="30">trace.py</text>
+    <text x="500" y="30">constraints.py</text>
+    <text x="700" y="30">scorer.py</text>
+    <text x="900" y="30">scorer.py</text>
+    <text x="1100" y="30">dashboard.py</text>
+  </g>
+
+  <!-- boxes -->
+  <g fill="#fff" stroke="#000" stroke-width="1.5">
+    <rect x="20" y="42" width="160" height="100"/>
+    <rect x="220" y="42" width="160" height="100"/>
+    <rect x="420" y="42" width="160" height="100"/>
+    <rect x="620" y="42" width="160" height="100"/>
+    <rect x="820" y="42" width="160" height="100"/>
+    <rect x="1020" y="42" width="160" height="100"/>
+  </g>
+
+  <!-- box text -->
+  <g text-anchor="middle">
+    <g font-size="15" font-weight="bold">
+      <text x="100" y="74">1. Agent acts</text>
+      <text x="300" y="74">2. World responds</text>
+      <text x="500" y="74">3. Check rules</text>
+      <text x="700" y="74">4. Update trust</text>
+      <text x="900" y="74">5. Rate the risk</text>
+      <text x="1100" y="74">6. Report</text>
+    </g>
+    <g font-size="13">
+      <text x="100" y="100">Input → Think → Act</text>
+      <text x="100" y="119">and predict the result</text>
+
+      <text x="300" y="100">Sensors report what</text>
+      <text x="300" y="119">really happened</text>
+
+      <text x="500" y="100">Limits, rate of change,</text>
+      <text x="500" y="119">prediction vs. reality</text>
+
+      <text x="700" y="100">All rules met: trust ↑</text>
+      <text x="700" y="119">Rule broken: trust ↓</text>
+
+      <text x="900" y="100">Nominal · Elevated</text>
+      <text x="900" y="119">High · Critical</text>
+
+      <text x="1100" y="100">Alert if a rule broke,</text>
+      <text x="1100" y="119">plot the trust curve</text>
+    </g>
+  </g>
+
+  <!-- arrows between steps -->
+  <g stroke="#000" stroke-width="1.5" marker-end="url(#arrow)">
+    <line x1="180" y1="92" x2="219" y2="92"/>
+    <line x1="380" y1="92" x2="419" y2="92"/>
+    <line x1="580" y1="92" x2="619" y2="92"/>
+    <line x1="780" y1="92" x2="819" y2="92"/>
+    <line x1="980" y1="92" x2="1019" y2="92"/>
+  </g>
+
+  <!-- loop back to the next turn -->
+  <path d="M1100,142 V190 H100 V143" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="545" y="180" width="110" height="20" fill="#fff"/>
+  <text x="600" y="195" font-size="13" text-anchor="middle">next turn</text>
+</svg>
