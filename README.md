@@ -60,12 +60,33 @@ trace.save("run.json")        # Trace.load("run.json") supports offline replay a
 
 ## Scoring Model
 
-Let `θ` be the probability that an agent completes a closed-loop turn without violating any physical constraint, with prior `θ ~ Beta(α₀, β₀)` (uniform by default). On each turn:
+After every turn the scorer updates its belief about the agent with one formula:
 
-* **Discounting (Forgetting):** Existing evidence shrinks toward the prior by `discount` (`γ`): `α ← α₀ + γ(α − α₀)`, and analogously for `β`. This keeps the posterior focused on recent behavior so trust decays when the agent starts drifting.
-* **Updating:** If no constraints are violated in the turn, `α += 1`. If violations occur, each violation adds `weight × (1 + min(deviation, cap))` to `β`—larger deviations and more violations yield stronger negative evidence.
+```math
+(\alpha_t,\ \beta_t) \;=\; \underbrace{(\alpha_0,\ \beta_0)}_{\text{prior}} \;+\; \underbrace{\gamma\,(\alpha_{t-1}-\alpha_0,\ \beta_{t-1}-\beta_0)}_{\text{past evidence, discounted}} \;+\; \underbrace{\Big(\mathbb{1}[V_t=\varnothing],\ \sum_{v \in V_t} w_v\,\big(1+\min(d_v,\,c)\big)\Big)}_{\text{this turn's evidence}}
+```
 
-`trust` is the posterior mean, and the credible interval is the equal-tailed credible interval of the Beta posterior (default 95%).
+What each symbol means:
+
+| Symbol | Meaning | In code (default) |
+| :--- | :--- | :--- |
+| $`\theta`$ | The unknown probability that one turn breaks no physical constraint. This is what we are estimating. | — |
+| $`\alpha_t,\ \beta_t`$ | The belief about $`\theta`$ after turn $`t`$ is $`\mathrm{Beta}(\alpha_t, \beta_t)`$. $`\alpha`$ is the weight of "clean turn" evidence, $`\beta`$ the weight of "violation" evidence. | `scorer.alpha`, `scorer.beta` |
+| $`t`$ | The current turn; $`t-1`$ is the previous one. | `turn.index` |
+| $`\alpha_0,\ \beta_0`$ | The prior: what we believe before seeing the agent. $`(1, 1)`$ means "no opinion" (uniform). | `prior_alpha`, `prior_beta` (1, 1) |
+| $`\gamma`$ | Discount: the share of past evidence kept each turn. Lower forgets faster, so trust reacts sooner when the agent starts drifting; $`1`$ never forgets. | `discount` (0.95) |
+| $`V_t`$ | The set of constraints violated in turn $`t`$. | `assessment.violations` |
+| $`\mathbb{1}[V_t=\varnothing]`$ | 1 if turn $`t`$ broke no constraint, otherwise 0. A clean turn adds 1 to $`\alpha`$. | — |
+| $`w_v`$ | Weight of violated constraint $`v`$: how much that rule matters. | `weight` (1.0) |
+| $`d_v`$ | Deviation: how far outside its limit the value landed, relative to the size of the limit (0.5 = 50% of the allowed span too far). | `ConstraintResult.deviation` |
+| $`c`$ | Cap on $`d_v`$, so one extreme reading cannot outweigh everything else. | `deviation_cap` (2.0) |
+
+From $`\mathrm{Beta}(\alpha_t, \beta_t)`$ the scorer reports:
+
+- **Trust** = $`\alpha_t / (\alpha_t + \beta_t)`$, the posterior mean: the estimated chance that the next turn is clean.
+- **Credible interval**: the range that contains $`\theta`$ with 95% probability, cutting 2.5% off each tail (`credible_level`, 0.95).
+
+A turn that no constraint applies to is not evidence either way, so $`(\alpha, \beta)`$ stay unchanged.
 
 | Risk Level | Condition |
 | :--- | :--- |
