@@ -12,6 +12,12 @@ agent_fidelity/
 tests/
 ```
 
+## How It Works
+
+Every turn, the agent acts, the physical world answers, and the result is checked against the rules. Trust goes up after a clean turn and down after a broken rule; the current trust sets the risk level and feeds the dashboard.
+
+![How Agent_Fidelity works](assets/how-it-works.svg)
+
 ## Scoring Model
 
 After every turn the scorer updates its belief about the agent with one formula:
@@ -39,12 +45,6 @@ From $`\mathrm{Beta}(\alpha_t, \beta_t)`$ the scorer reports:
 
 - **Trust** = $`\alpha_t / (\alpha_t + \beta_t)`$, the posterior mean: the estimated chance that the next turn is clean.
 - **Credible interval**: the range that contains $`\theta`$ with 95% probability, cutting 2.5% off each tail (`credible_level`, 0.95).
-
-## How It Works
-
-Every turn, the agent acts, the physical world answers, and the result is checked against the rules. Trust goes up after a clean turn and down after a broken rule; the current trust sets the risk level and feeds the dashboard.
-
-![How Agent_Fidelity works](assets/how-it-works.svg)
 
 ## Installation & Running
 
