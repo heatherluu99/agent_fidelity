@@ -12,6 +12,45 @@ agent_fidelity/
 tests/
 ```
 
+## Scoring Model
+
+After every turn the scorer updates its belief about the agent with one formula:
+
+```math
+(\alpha_t,\ \beta_t) \;=\; \underbrace{(\alpha_0,\ \beta_0)}_{\text{prior}} \;+\; \underbrace{\gamma\,(\alpha_{t-1}-\alpha_0,\ \beta_{t-1}-\beta_0)}_{\text{past evidence, discounted}} \;+\; \underbrace{\Big(\mathbb{1}[V_t=\varnothing],\ \sum_{v \in V_t} w_v\,\big(1+\min(d_v,\,c)\big)\Big)}_{\text{this turn's evidence}}
+```
+
+What each symbol means:
+
+| Symbol | Meaning | In code (default) |
+| :--- | :--- | :--- |
+| $`\theta`$ | The unknown probability that one turn breaks no physical constraint. This is what we are estimating. | — |
+| $`\alpha_t,\ \beta_t`$ | The belief about $`\theta`$ after turn $`t`$ is $`\mathrm{Beta}(\alpha_t, \beta_t)`$. $`\alpha`$ is the weight of "clean turn" evidence, $`\beta`$ the weight of "violation" evidence. | `scorer.alpha`, `scorer.beta` |
+| $`t`$ | The current turn; $`t-1`$ is the previous one. | `turn.index` |
+| $`\alpha_0,\ \beta_0`$ | The prior: what we believe before seeing the agent. $`(1, 1)`$ means "no opinion" (uniform). | `prior_alpha`, `prior_beta` (1, 1) |
+| $`\gamma`$ | Discount: the share of past evidence kept each turn. Lower forgets faster, so trust reacts sooner when the agent starts drifting; $`1`$ never forgets. | `discount` (0.95) |
+| $`V_t`$ | The set of constraints violated in turn $`t`$. | `assessment.violations` |
+| $`\mathbb{1}[V_t=\varnothing]`$ | 1 if turn $`t`$ broke no constraint, otherwise 0. A clean turn adds 1 to $`\alpha`$. | — |
+| $`w_v`$ | Weight of violated constraint $`v`$: how much that rule matters. | `weight` (1.0) |
+| $`d_v`$ | Deviation: how far outside its limit the value landed, relative to the size of the limit (0.5 = 50% of the allowed span too far). | `ConstraintResult.deviation` |
+| $`c`$ | Cap on $`d_v`$, so one extreme reading cannot outweigh everything else. | `deviation_cap` (2.0) |
+
+From $`\mathrm{Beta}(\alpha_t, \beta_t)`$ the scorer reports:
+
+- **Trust** = $`\alpha_t / (\alpha_t + \beta_t)`$, the posterior mean: the estimated chance that the next turn is clean.
+- **Credible interval**: the range that contains $`\theta`$ with 95% probability, cutting 2.5% off each tail (`credible_level`, 0.95).
+
+A turn that no constraint applies to is not evidence either way, so $`(\alpha, \beta)`$ stay unchanged.
+
+| Risk Level | Condition |
+| :--- | :--- |
+| `NOMINAL` | No violations this turn, and lower CI bound ≥ trust threshold |
+| `ELEVATED` | No violations this turn, but lower CI bound < trust threshold |
+| `HIGH` | Physical constraint violated this turn (triggers an immediate alert) |
+| `CRITICAL` | Constraint violated this turn, and posterior mean is below trust threshold |
+
+`HIGH` and `CRITICAL` generate an `Alert`, append it to `scorer.alerts`, emit a `logging` warning, and invoke the `on_alert` callback.
+
 ## How It Works
 
 Every turn, the agent acts, the physical world answers, and the result is checked against the rules. Trust goes up after a clean turn and down after a broken rule; the current trust sets the risk level and feeds the dashboard.
@@ -57,42 +96,3 @@ a = scorer.history[-1]
 print(a.trust, a.ci_low, a.ci_high, a.risk.name)
 trace.save("run.json")        # Trace.load("run.json") supports offline replay and re-scoring
 ```
-
-## Scoring Model
-
-After every turn the scorer updates its belief about the agent with one formula:
-
-```math
-(\alpha_t,\ \beta_t) \;=\; \underbrace{(\alpha_0,\ \beta_0)}_{\text{prior}} \;+\; \underbrace{\gamma\,(\alpha_{t-1}-\alpha_0,\ \beta_{t-1}-\beta_0)}_{\text{past evidence, discounted}} \;+\; \underbrace{\Big(\mathbb{1}[V_t=\varnothing],\ \sum_{v \in V_t} w_v\,\big(1+\min(d_v,\,c)\big)\Big)}_{\text{this turn's evidence}}
-```
-
-What each symbol means:
-
-| Symbol | Meaning | In code (default) |
-| :--- | :--- | :--- |
-| $`\theta`$ | The unknown probability that one turn breaks no physical constraint. This is what we are estimating. | — |
-| $`\alpha_t,\ \beta_t`$ | The belief about $`\theta`$ after turn $`t`$ is $`\mathrm{Beta}(\alpha_t, \beta_t)`$. $`\alpha`$ is the weight of "clean turn" evidence, $`\beta`$ the weight of "violation" evidence. | `scorer.alpha`, `scorer.beta` |
-| $`t`$ | The current turn; $`t-1`$ is the previous one. | `turn.index` |
-| $`\alpha_0,\ \beta_0`$ | The prior: what we believe before seeing the agent. $`(1, 1)`$ means "no opinion" (uniform). | `prior_alpha`, `prior_beta` (1, 1) |
-| $`\gamma`$ | Discount: the share of past evidence kept each turn. Lower forgets faster, so trust reacts sooner when the agent starts drifting; $`1`$ never forgets. | `discount` (0.95) |
-| $`V_t`$ | The set of constraints violated in turn $`t`$. | `assessment.violations` |
-| $`\mathbb{1}[V_t=\varnothing]`$ | 1 if turn $`t`$ broke no constraint, otherwise 0. A clean turn adds 1 to $`\alpha`$. | — |
-| $`w_v`$ | Weight of violated constraint $`v`$: how much that rule matters. | `weight` (1.0) |
-| $`d_v`$ | Deviation: how far outside its limit the value landed, relative to the size of the limit (0.5 = 50% of the allowed span too far). | `ConstraintResult.deviation` |
-| $`c`$ | Cap on $`d_v`$, so one extreme reading cannot outweigh everything else. | `deviation_cap` (2.0) |
-
-From $`\mathrm{Beta}(\alpha_t, \beta_t)`$ the scorer reports:
-
-- **Trust** = $`\alpha_t / (\alpha_t + \beta_t)`$, the posterior mean: the estimated chance that the next turn is clean.
-- **Credible interval**: the range that contains $`\theta`$ with 95% probability, cutting 2.5% off each tail (`credible_level`, 0.95).
-
-A turn that no constraint applies to is not evidence either way, so $`(\alpha, \beta)`$ stay unchanged.
-
-| Risk Level | Condition |
-| :--- | :--- |
-| `NOMINAL` | No violations this turn, and lower CI bound ≥ trust threshold |
-| `ELEVATED` | No violations this turn, but lower CI bound < trust threshold |
-| `HIGH` | Physical constraint violated this turn (triggers an immediate alert) |
-| `CRITICAL` | Constraint violated this turn, and posterior mean is below trust threshold |
-
-`HIGH` and `CRITICAL` generate an `Alert`, append it to `scorer.alerts`, emit a `logging` warning, and invoke the `on_alert` callback.
