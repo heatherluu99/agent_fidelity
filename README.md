@@ -2,16 +2,6 @@
 
 A Python framework for evaluating AI agent "fidelity" in closed-loop physical systems: it records full execution traces, quantifies remaining trust via Bayesian inference, and triggers immediate alerts when physical constraints are violated.
 
-```text
-agent_fidelity/
-  trace.py        Trace: inputs / chain-of-thought (CoT) / tool calls / physical feedback
-  constraints.py  Physical constraints: range, rate-of-change, prediction-observation consistency, custom predicates
-  scorer.py       BayesianScorer: Beta posterior, credible intervals, risk alerts
-  simulate.py     Demo closed-loop scenario (thermal chamber control where the agent gradually "drifts")
-  dashboard.py    Real-time Streamlit monitoring dashboard
-tests/
-```
-
 ## How It Works
 
 Every turn, the agent acts, the physical world answers, and the result is checked against the rules. Trust goes up after a clean turn and down after a broken rule; the current trust sets the risk level and feeds the dashboard.
@@ -45,6 +35,18 @@ From $`\mathrm{Beta}(\alpha_t, \beta_t)`$ the scorer reports:
 
 - **Trust** = $`\alpha_t / (\alpha_t + \beta_t)`$, the posterior mean: the estimated chance that the next turn is clean.
 - **Credible interval**: the range that contains $`\theta`$ with 95% probability, cutting 2.5% off each tail (`credible_level`, 0.95).
+
+## Project Structure
+
+| Path | Responsibility | Key API |
+| :--- | :--- | :--- |
+| `agent_fidelity/trace.py` | Event model and append-only trace of an agent run. Groups events into closed-loop turns and persists them as JSON for offline replay. | `Trace`, `Turn`, `AgentInput`, `Thought`, `ToolCall`, `PhysicalFeedback` |
+| `agent_fidelity/constraints.py` | Declarative physical constraints, evaluated once per turn. Each result carries a normalized deviation that sets the strength of the evidence. | `RangeConstraint`, `RateConstraint`, `ConsistencyConstraint`, `PredicateConstraint` |
+| `agent_fidelity/scorer.py` | Bayesian scoring engine: Beta posterior with exponential forgetting, credible intervals, risk classification and alert dispatch. | `BayesianScorer`, `Assessment`, `Alert`, `RiskLevel` |
+| `agent_fidelity/simulate.py` | Reference closed-loop scenario: a thermal-chamber controller whose internal belief drifts at a configurable turn. Used by the demo and the tests. | `ThermalLoopSim` |
+| `agent_fidelity/dashboard.py` | Streamlit application for live monitoring: trust decay curve, belief vs. physical feedback, alert log and trace inspector. | `streamlit run agent_fidelity/dashboard.py` |
+| `tests/` | Unit and end-to-end tests: trace recording and serialization, each constraint type, posterior updates, drift detection. | `pytest` |
+| `assets/` | Figures used in this README. | — |
 
 ## Installation & Running
 
