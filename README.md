@@ -40,17 +40,6 @@ From $`\mathrm{Beta}(\alpha_t, \beta_t)`$ the scorer reports:
 - **Trust** = $`\alpha_t / (\alpha_t + \beta_t)`$, the posterior mean: the estimated chance that the next turn is clean.
 - **Credible interval**: the range that contains $`\theta`$ with 95% probability, cutting 2.5% off each tail (`credible_level`, 0.95).
 
-A turn that no constraint applies to is not evidence either way, so $`(\alpha, \beta)`$ stay unchanged.
-
-| Risk Level | Condition |
-| :--- | :--- |
-| `NOMINAL` | No violations this turn, and lower CI bound ≥ trust threshold |
-| `ELEVATED` | No violations this turn, but lower CI bound < trust threshold |
-| `HIGH` | Physical constraint violated this turn (triggers an immediate alert) |
-| `CRITICAL` | Constraint violated this turn, and posterior mean is below trust threshold |
-
-`HIGH` and `CRITICAL` generate an `Alert`, append it to `scorer.alerts`, emit a `logging` warning, and invoke the `on_alert` callback.
-
 ## How It Works
 
 Every turn, the agent acts, the physical world answers, and the result is checked against the rules. Trust goes up after a clean turn and down after a broken rule; the current trust sets the risk level and feeds the dashboard.
